@@ -1,0 +1,154 @@
+@page "/"
+@layout MainLayout
+@inject BookReservationGrpcClient Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Réservation de livres</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Réservation de livres</MudText>
+<MudText Typo="Typo.subtitle1" Class="mb-4">Démo DDD + gRPC + Blazor + MudBlazor</MudText>
+
+<MudGrid>
+    <MudItem xs="12" md="7">
+        <MudPaper Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-2">Livres</MudText>
+            <MudTable Items="_livres" Dense="true" Hover="true">
+                <HeaderContent>
+                    <MudTh>Titre</MudTh>
+                    <MudTh>Disponible</MudTh>
+                    <MudTh Style="min-width:260px">Réserver</MudTh>
+                </HeaderContent>
+                <RowTemplate>
+                    <MudTd>@context.Titre</MudTd>
+                    <MudTd>
+                        <MudChip T="string" Color="@(context.EstDisponible ? Color.Success : Color.Error)" Size="Size.Small">
+                            @(context.EstDisponible ? "Disponible" : "Indisponible")
+                        </MudChip>
+                    </MudTd>
+                    <MudTd>
+                        <MudStack Row="false" Spacing="1">
+                            <select class="mud-input-slot mud-input-root-input"
+                                    style="width:100%;height:42px;border:1px solid #b0b0b0;border-radius:4px;padding:0 10px;"
+                                    disabled="@(!context.EstDisponible)"
+                                    value="@GetSelectedPersonneId(context.Id)"
+                                    @onchange="@(e => SetSelectedPersonneId(context.Id, e.Value?.ToString() ?? string.Empty))">
+                                @foreach (var personne in _personnes)
+                                {
+                                    <option value="@personne.Id">@personne.Nom</option>
+                                }
+                            </select>
+                            <MudButton Variant="Variant.Filled"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       Disabled="@(!context.EstDisponible || string.IsNullOrWhiteSpace(GetSelectedPersonneId(context.Id)))"
+                                       OnClick="() => ReserverAsync(context.Id)">
+                                Réserver
+                            </MudButton>
+                        </MudStack>
+                    </MudTd>
+                </RowTemplate>
+            </MudTable>
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" md="5">
+        <MudPaper Class="pa-4">
+            <MudText Typo="Typo.h6" Class="mb-2">Réservations</MudText>
+            <MudDataGrid T="ReservationVm" Items="_reservations" Dense="true" Hover="true" ReadOnly="true">
+                <Columns>
+                    <TemplateColumn Title="Statut">
+                        <CellTemplate>
+                            <MudChip T="string" Color="@(context.Item.Statut == "Active" ? Color.Info : Color.Default)" Size="Size.Small">
+                                @context.Item.Statut
+                            </MudChip>
+                        </CellTemplate>
+                    </TemplateColumn>
+                    <PropertyColumn Property="x => x.DateReservationUtc" Title="Date UTC" />
+                    <TemplateColumn Title="Action" Sortable="false" Filterable="false">
+                        <CellTemplate>
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Warning"
+                                       Size="Size.Small"
+                                       Disabled="@(context.Item.Statut != "Active")"
+                                       OnClick="() => AnnulerAsync(context.Item.Id)">
+                                Annuler
+                            </MudButton>
+                        </CellTemplate>
+                    </TemplateColumn>
+                </Columns>
+            </MudDataGrid>
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private IReadOnlyCollection<LivreVm> _livres = Array.Empty<LivreVm>();
+    private IReadOnlyCollection<PersonneVm> _personnes = Array.Empty<PersonneVm>();
+    private IReadOnlyCollection<ReservationVm> _reservations = Array.Empty<ReservationVm>();
+    private readonly Dictionary<string, string> _selectionParLivre = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _livres = await Api.GetLivresAsync();
+        _personnes = await Api.GetPersonnesAsync();
+        _reservations = await Api.GetReservationsAsync();
+
+        var idsPersonnes = _personnes.Select(x => x.Id).ToHashSet();
+        var idParDefaut = _personnes.FirstOrDefault()?.Id ?? string.Empty;
+
+        foreach (var livre in _livres)
+        {
+            if (!_selectionParLivre.TryGetValue(livre.Id, out var selectedId) || !idsPersonnes.Contains(selectedId))
+                _selectionParLivre[livre.Id] = idParDefaut;
+        }
+    }
+
+    private string GetSelectedPersonneId(string livreId)
+        => _selectionParLivre.TryGetValue(livreId, out var value) ? value : string.Empty;
+
+    private void SetSelectedPersonneId(string livreId, string personneId)
+        => _selectionParLivre[livreId] = personneId;
+
+    private static string GetFriendlyError(Exception ex)
+        => ex is global::Grpc.Core.RpcException rpc ? (string.IsNullOrWhiteSpace(rpc.Status.Detail) ? rpc.StatusCode.ToString() : rpc.Status.Detail) : ex.Message;
+
+    private async Task ReserverAsync(string livreId)
+    {
+        if (!_selectionParLivre.TryGetValue(livreId, out var personneId) || string.IsNullOrWhiteSpace(personneId))
+        {
+            Snackbar.Add("Sélectionnez une personne.", Severity.Warning);
+            return;
+        }
+
+        try
+        {
+            await Api.ReserveBookAsync(livreId, personneId);
+            var nom = _personnes.FirstOrDefault(x => x.Id == personneId)?.Nom ?? "utilisateur";
+            Snackbar.Add($"Réservation créée pour {nom}.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(GetFriendlyError(ex), Severity.Error);
+        }
+    }
+
+    private async Task AnnulerAsync(string reservationId)
+    {
+        try
+        {
+            await Api.CancelReservationAsync(reservationId);
+            Snackbar.Add("Réservation annulée.", Severity.Info);
+            await ChargerAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(GetFriendlyError(ex), Severity.Error);
+        }
+    }
+}

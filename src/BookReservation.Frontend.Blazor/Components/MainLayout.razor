@@ -1,0 +1,16 @@
+@inherits LayoutComponentBase
+
+<MudThemeProvider />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1" Dense="true" Fixed="true">
+        <MudText Typo="Typo.h6">BookReservation DDD Workshop</MudText>
+    </MudAppBar>
+
+    <MudMainContent Style="padding: 24px; padding-top: 88px;">
+        @Body
+    </MudMainContent>
+</MudLayout>

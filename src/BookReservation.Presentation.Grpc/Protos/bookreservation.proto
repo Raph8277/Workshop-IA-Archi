@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+option csharp_namespace = "BookReservation.Grpc";
+
+package bookreservation;
+
+service BookReservationService {
+  rpc GetLivres (Empty) returns (LivresReply);
+  rpc GetPersonnes (Empty) returns (PersonnesReply);
+  rpc GetReservations (Empty) returns (ReservationsReply);
+  rpc ReserveBook (ReserveBookRequest) returns (ReservationReply);
+  rpc CancelReservation (CancelReservationRequest) returns (Empty);
+}
+
+message Empty {}
+
+message LivreReply {
+  string id = 1;
+  string titre = 2;
+  bool estDisponible = 3;
+}
+
+message LivresReply {
+  repeated LivreReply items = 1;
+}
+
+message PersonneReply {
+  string id = 1;
+  string nom = 2;
+}
+
+message PersonnesReply {
+  repeated PersonneReply items = 1;
+}
+
+message ReservationReply {
+  string id = 1;
+  string livreId = 2;
+  string personneId = 3;
+  string dateReservationUtc = 4;
+  string statut = 5;
+}
+
+message ReservationsReply {
+  repeated ReservationReply items = 1;
+}
+
+message ReserveBookRequest {
+  string livreId = 1;
+  string personneId = 2;
+}
+
+message CancelReservationRequest {
+  string reservationId = 1;
+}

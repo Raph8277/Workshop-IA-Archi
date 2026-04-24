@@ -1,0 +1,15 @@
+[
+  {
+    "Name": "Backend + Frontend",
+    "Projects": [
+      {
+        "Path": "src\\BookReservation.Presentation.Grpc\\BookReservation.Presentation.Grpc.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "src\\BookReservation.Frontend.Blazor\\BookReservation.Frontend.Blazor.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]
